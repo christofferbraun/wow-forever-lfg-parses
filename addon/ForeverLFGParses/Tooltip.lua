@@ -18,8 +18,10 @@ local function FindKnownName(text)
     end
     local cleaned = ns.NormalizeName(text)
     if cleaned and ns.HasSurname(cleaned) then
+        local key = cleaned:lower()
         local db = ForeverLFGParsesDB and ForeverLFGParsesDB.players
-        if db and db[cleaned:lower()] then
+        local data = ForeverLFGParsesData and ForeverLFGParsesData.players
+        if (db and db[key]) or (data and data[key]) or (ns.SeenListings and ns.SeenListings[key]) then
             return cleaned
         end
     end
@@ -43,6 +45,11 @@ local function ZoneForName(name)
     local key = ns.NameKey(name)
     local player = key and ForeverLFGParsesDB and ForeverLFGParsesDB.players and ForeverLFGParsesDB.players[key]
     local zoneID = player and tonumber(player.zoneID)
+    if zoneID and ns.RANKING_ZONES[zoneID] then
+        return zoneID
+    end
+    local seen = key and ns.SeenListings and ns.SeenListings[key]
+    zoneID = seen and tonumber(seen.zoneID)
     if zoneID and ns.RANKING_ZONES[zoneID] then
         return zoneID
     end

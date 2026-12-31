@@ -31,10 +31,11 @@ function ns.Lookup(rawName, zoneID)
         return row, "ok"
     end
     local seen = ForeverLFGParsesDB and ForeverLFGParsesDB.players and ForeverLFGParsesDB.players[key]
-    if seen and seen.listings and (seen.listings[zoneID] or seen.listings[tostring(zoneID)]) then
-        return nil, "pending"
+    local listing = seen and seen.listings and (seen.listings[zoneID] or seen.listings[tostring(zoneID)])
+    if listing and (listing.scan or ns.AutoScanEnabled()) then
+        return nil, "scanning"
     end
-    return nil, "nodata"
+    return nil, "unscanned"
 end
 
 function ns.GroupAverage(names, zoneID)

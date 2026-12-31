@@ -36,7 +36,7 @@ def load_config() -> dict:
         "wow_path": DEFAULT_WOW,
         "autostart": False,
         "paused": False,
-        "points_cap_per_hour": 500,
+        "points_cap_per_hour": 1000,
     }
     if path.is_file():
         try:

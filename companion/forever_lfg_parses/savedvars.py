@@ -158,6 +158,7 @@ def load_seen_players(path: Path) -> list[dict]:
     players = db.get("players") or {}
     region = region_slug(db.get("region") or "US")
     ruleset = db.get("ruleset") or ruleset_from_realm(db.get("realm")) or "normal"
+    auto_scan = bool(db.get("autoScan"))
     rows = []
     if isinstance(players, dict):
         iterable = players.values()
@@ -189,6 +190,9 @@ def load_seen_players(path: Path) -> list[dict]:
             if not is_ranking_zone(zone):
                 continue
             zone = int(zone)
+            requested = bool(listing.get("scan") or item.get("scan") or auto_scan)
+            if not requested:
+                continue
             rows.append(
                 {
                     "key": f"{name_key(name)}|{zone}",

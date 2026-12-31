@@ -48,13 +48,47 @@ local function ShowLink(raw)
     box:SetFocus()
 end
 
-SLASH_FOREVERLFGPARSES1 = "/flp"
-SlashCmdList.FOREVERLFGPARSES = function(msg)
+local function ScanByName(raw)
+    local name = ns.NormalizeName(raw or "")
+    local key = name and ns.NameKey(name)
+    local listing = key and ns.SeenListings and ns.SeenListings[key]
+    if not listing then
+        print("|cffc8a24aForever LFG Parses:|r open the listing, then /lfgparses scan First Surname")
+        return
+    end
+    local queued = ns.ScanMembers(listing.members, listing.zoneID)
+    if queued == 0 then
+        print("|cffc8a24aForever LFG Parses:|r that listing is not Hyjal Summit or Barrow Deeps.")
+        return
+    end
+    ReloadUI()
+end
+
+local function HandleSlash(msg)
     msg = (msg or ""):match("^%s*(.-)%s*$")
     local command, rest = msg:match("^(%S+)%s*(.-)$")
     command = command and command:lower() or ""
     if command == "link" then
         ShowLink(rest)
+        return
+    end
+    if command == "scan" then
+        ScanByName(rest)
+        return
+    end
+    if command == "refresh" then
+        ReloadUI()
+        return
+    end
+    if command == "auto" then
+        rest = (rest or ""):lower()
+        ForeverLFGParsesDB = ForeverLFGParsesDB or { players = {} }
+        if rest == "on" then
+            ForeverLFGParsesDB.autoScan = true
+        elseif rest == "off" then
+            ForeverLFGParsesDB.autoScan = false
+        end
+        print("|cffc8a24aForever LFG Parses:|r auto scan is " .. (ForeverLFGParsesDB.autoScan and "on." or "off."))
         return
     end
     local count = 0
@@ -65,13 +99,23 @@ SlashCmdList.FOREVERLFGPARSES = function(msg)
     end
     local loaded = ForeverLFGParsesData and ForeverLFGParsesData.generatedAt
     print("|cffc8a24aForever LFG Parses:|r " .. count .. " names recorded. Data file " .. (loaded and "loaded." or "not loaded yet."))
-    print(" /flp link First Surname  copies a Warcraft Logs link.")
+    print(" /lfgparses scan First Surname")
+    print(" /lfgparses refresh")
+    print(" /lfgparses auto on|off")
+    print(" /flp link First Surname")
 end
+
+SLASH_FOREVERLFGPARSES1 = "/flp"
+SLASH_FOREVERLFGPARSES2 = "/lfgparses"
+SlashCmdList.FOREVERLFGPARSES = HandleSlash
 
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         ForeverLFGParsesDB = ForeverLFGParsesDB or { players = {} }
         ForeverLFGParsesDB.players = ForeverLFGParsesDB.players or {}
+        if ForeverLFGParsesDB.autoScan == nil then
+            ForeverLFGParsesDB.autoScan = false
+        end
         local ruleset, realm = ns.LocalRuleset()
         ForeverLFGParsesDB.region = ns.RegionSlug()
         ForeverLFGParsesDB.ruleset = ruleset

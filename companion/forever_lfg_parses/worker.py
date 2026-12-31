@@ -20,8 +20,8 @@ from .wcl import WCLClient, WCLError
 
 log = logging.getLogger("forever_lfg_parses")
 
-BATCH_SIZE = 4
-ESTIMATED_COST_PER_LOOKUP = 6.0
+BATCH_SIZE = 1
+ESTIMATED_COST_PER_LOOKUP = 5.5
 POLL_SECONDS = 5.0
 
 
@@ -42,6 +42,7 @@ class CompanionWorker:
             "limit": 1000,
             "cap": cap,
             "last_cost": 0,
+            "done": 0,
             "state": "starting",
         }
         self._seen_stamp: dict[str, float] = {}
@@ -245,6 +246,7 @@ class CompanionWorker:
             zone_id,
         )
         self.cache.put(cache_key, record)
+        self.status["done"] = int(self.status.get("done") or 0) + 1
         log.info(
             "stored %s zone=%s best=%s median=%s status=%s",
             record.get("name"),

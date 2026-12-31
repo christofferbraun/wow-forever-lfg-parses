@@ -50,8 +50,11 @@ function ns.ShortLabel(rawName, zoneID)
     if status == "ok" and row then
         return ns.FormatPair(row.best, row.median)
     end
-    if status == "pending" then
-        return "|cff9d9d9dpending|r"
+    if status == "scanning" then
+        return "|cff9d9d9dscanning…|r"
+    end
+    if status == "unscanned" then
+        return nil
     end
     return "|cff9d9d9dno data|r"
 end
@@ -69,8 +72,10 @@ function ns.AddTooltipLines(tooltip, rawName, memberNames, zoneID)
     if ns.ZONE_LABELS[zoneID] then
         tooltip:AddLine(ns.ZONE_LABELS[zoneID], 0.8, 0.8, 0.8)
     end
-    if status == "pending" then
-        tooltip:AddLine("Parse pending. Leave the companion app running, then /reload.", 0.7, 0.7, 0.7, true)
+    if status == "unscanned" then
+        tooltip:AddLine("Not scanned. Click Scan, or /lfgparses scan First Surname.", 0.7, 0.7, 0.7, true)
+    elseif status == "scanning" then
+        tooltip:AddLine("Scanning. Leave the companion running, then click Refresh.", 0.7, 0.7, 0.7, true)
     elseif status ~= "ok" or not row then
         tooltip:AddLine("No parse data.", 0.7, 0.7, 0.7)
     else

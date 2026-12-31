@@ -2,7 +2,7 @@
 ## Title: Forever LFG Parses
 ## Notes: Shows Warcraft Logs parses for players in LFG listings. Needs the ForeverLFGParses companion app.
 ## Author: Christoffer Braun
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: ForeverLFGParsesDB
 ## OptionalDeps: ForeverLFGParses_Data, LFGForever, Dicebound_Group, LFGBulletinBoard
 
