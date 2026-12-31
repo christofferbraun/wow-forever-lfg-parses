@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+companion/dist/
+companion/build/
+companion/*.spec
+*.exe
+.DS_Store
+config.json
+*.sqlite
+*.log

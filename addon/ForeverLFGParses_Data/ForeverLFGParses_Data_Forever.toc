@@ -1,0 +1,7 @@
+## Interface: 16001
+## Title: Forever LFG Parses Data
+## Notes: Parse data written by the ForeverLFGParses companion. Do not edit.
+## Author: Christoffer Braun
+## Version: 0.1.0
+
+Data.lua

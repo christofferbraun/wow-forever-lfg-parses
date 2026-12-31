@@ -1,0 +1,10 @@
+{
+  "name": "Goballistic Prfrslifeafk",
+  "region": "US",
+  "ruleset": "normal",
+  "zones": {
+    "3002": { "bestPerformanceAverage": 80.2, "medianPerformanceAverage": 73.3 },
+    "3003": { "bestPerformanceAverage": 54.5, "medianPerformanceAverage": 54.5 },
+    "3001": { "bestPerformanceAverage": 56.7, "medianPerformanceAverage": 51.1 }
+  }
+}
