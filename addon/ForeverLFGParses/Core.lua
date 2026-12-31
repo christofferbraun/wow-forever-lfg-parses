@@ -56,7 +56,7 @@ local function ScanByName(raw)
         print("|cffc8a24aForever LFG Parses:|r open the listing, then /lfgparses scan First Surname")
         return
     end
-    local queued = ns.ScanMembers(listing.members, listing.zoneID)
+    local queued = ns.ScanListing(listing.members, listing.zoneID)
     if queued == 0 then
         print("|cffc8a24aForever LFG Parses:|r that listing is not Hyjal Summit or Barrow Deeps.")
         return
@@ -89,6 +89,9 @@ local function HandleSlash(msg)
             ForeverLFGParsesDB.autoScan = false
         end
         print("|cffc8a24aForever LFG Parses:|r auto scan is " .. (ForeverLFGParsesDB.autoScan and "on." or "off."))
+        if rest == "on" or rest == "off" then
+            ReloadUI()
+        end
         return
     end
     local count = 0

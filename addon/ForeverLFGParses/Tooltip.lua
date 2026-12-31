@@ -75,7 +75,15 @@ function ns.HookTooltip()
                 return
             end
             tooltip.ForeverLFGParsesBusy = true
-            ns.AddTooltipLines(tooltip, found, nil, zoneID)
+            local names = nil
+            local seen = ns.SeenListings and ns.SeenListings[found:lower()]
+            if seen and seen.members then
+                names = {}
+                for _, member in ipairs(seen.members) do
+                    names[#names + 1] = type(member) == "table" and member.name or member
+                end
+            end
+            ns.AddTooltipLines(tooltip, found, names, zoneID)
             tooltip.ForeverLFGParsesBusy = false
         end)
         if not ok then

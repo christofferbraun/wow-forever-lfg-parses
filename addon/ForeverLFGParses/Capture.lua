@@ -72,6 +72,53 @@ local function RoleFromLFG(roles)
     return nil
 end
 
+function ns.ApplicantMembers(zoneID)
+    local members = {}
+    zoneID = tonumber(zoneID)
+    if not zoneID or ns.ActiveEntryZone() ~= zoneID then
+        return members
+    end
+    if not C_LFGList or not C_LFGList.GetApplicants then
+        return members
+    end
+    local ok, applicants = pcall(C_LFGList.GetApplicants)
+    if not ok or type(applicants) ~= "table" then
+        return members
+    end
+    for _, applicantID in ipairs(applicants) do
+        local info = C_LFGList.GetApplicantInfo and C_LFGList.GetApplicantInfo(applicantID)
+        local count = info and info.numMembers or 1
+        for index = 1, count do
+            local name, class, _localized, _level, _itemLevel, _honor, tank, healer, damage, assignedRole = C_LFGList.GetApplicantMemberInfo(applicantID, index)
+            if name then
+                local role = assignedRole
+                if not role then
+                    if healer then
+                        role = "HEALER"
+                    elseif tank then
+                        role = "TANK"
+                    elseif damage then
+                        role = "DAMAGER"
+                    end
+                end
+                members[#members + 1] = { name = name, class = class, role = role }
+            end
+        end
+    end
+    return members
+end
+
+function ns.ScanListing(members, zoneID)
+    local all = {}
+    for _, member in ipairs(members or {}) do
+        all[#all + 1] = member
+    end
+    for _, member in ipairs(ns.ApplicantMembers(zoneID)) do
+        all[#all + 1] = member
+    end
+    return ns.ScanMembers(all, zoneID)
+end
+
 function ns.ScanMembers(members, zoneID)
     zoneID = tonumber(zoneID)
     if not zoneID or not ns.RANKING_ZONES[zoneID] then

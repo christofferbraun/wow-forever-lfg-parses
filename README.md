@@ -33,7 +33,7 @@ Scan buttons are added, when those windows are present, to:
 - LFG Forever
 - Dicebound
 
-Shift-click a listing row, or use `/lfgparses scan First Surname`, when a Scan button is not available. `/lfgparses refresh` reloads the UI to pick up finished results. `/lfgparses auto on` restores automatic scanning of every visible listing. Auto scan is off by default. `/lfgparses auto off` turns it off again.
+Shift-click a listing row, or use `/lfgparses scan First Surname`, when a Scan button is not available. Scan queues the leader and every member or applicant the listing UI currently exposes. `/lfgparses refresh` reloads the UI to pick up finished results. `/lfgparses auto on` restores automatic scanning of every visible listing. Auto scan is off by default. `/lfgparses auto off` turns it off again. Changing auto scan reloads the UI so the setting is saved and the companion can read it. With auto scan on, click Refresh after the tray tooltip shows the queue is done.
 
 SavedVariables are written to disk only on `/reload` or logout. `ReloadUI()` from the Scan click is the supported way to hand the queue to the companion immediately. The addon does not read the companion's data file until the next reload.
 
@@ -41,7 +41,7 @@ SavedVariables are written to disk only on `/reload` or logout. `ReloadUI()` fro
 
 The tray tooltip shows how many lookups are queued and how many have finished. The tray menu can pause lookups, open config, or open the log.
 
-The free Forever key is limited to 1000 points per hour. The companion defaults to that same 1000 point cap. It stops fetching when the next lookup would pass `limitPerHour` minus 10 points, and it resumes after `pointsResetIn`. A single-raid lookup costs about 5.5 points. Batching several characters into one request does not reduce that cost, so the companion looks up one player at a time. Lookups are cached for 7 days per player and raid.
+The free Forever key is limited to 1000 points per hour. The companion defaults to that same 1000 point cap. A config saved by v0.1.0 with the old 500 point default is raised to 1000 on the next launch. It stops fetching when the next lookup would pass `limitPerHour` minus 10 points, and it resumes after `pointsResetIn`. A single-raid lookup costs about 5.5 points. Batching several characters into one request does not reduce that cost, so the companion looks up one player at a time. Lookups are cached for 7 days per player and raid.
 
 The queue looks up DPS first, then healers, then tanks. The listing or application role is used when the LFG UI provides it. If the role is missing, a pure DPS class (hunter, mage, rogue, warlock) counts as DPS. Any other unknown role is looked up after those three. Within a role, recently seen listings come first.
 

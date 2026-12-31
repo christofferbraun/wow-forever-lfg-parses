@@ -102,7 +102,7 @@ Lookups run in this order: DPS, healer, tank, then unknown role. Within a role, 
 
 ## Click to scan
 
-SavedVariables reach disk only on `/reload` or logout. The Scan button queues the listing and calls `ReloadUI()`, which a hardware click is allowed to do. Finished rows appear after a later Refresh or `/reload`, once the companion has written `ForeverLFGParses_Data/Data.lua`. No other Classic-era addon API writes SavedVariables early or hot-loads a rewritten Lua file, so the addon does not depend on one.
+SavedVariables reach disk only on `/reload` or logout. The Scan button queues the listing and calls `ReloadUI()`, which a hardware click is allowed to do. `/lfgparses auto on|off` also reloads, so the companion sees the setting. Finished rows appear after a later Refresh or `/reload`, once the companion has written `ForeverLFGParses_Data/Data.lua`. No other Classic-era addon API writes SavedVariables early or hot-loads a rewritten Lua file, so the addon does not depend on one.
 
 ## Sample parse used by tests
 

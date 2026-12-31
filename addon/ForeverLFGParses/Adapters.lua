@@ -31,7 +31,7 @@ local function EnsureScanButton(row, anchor)
         if not listing then
             return
         end
-        ns.ScanMembers(listing.members, listing.zoneID)
+        ns.ScanListing(listing.members, listing.zoneID)
         ReloadUI()
     end)
     row.ForeverLFGScanButton = button
@@ -59,7 +59,7 @@ local function HookShiftScan(row)
         end
         local listing = self.ForeverLFGScan
         if listing and listing.zoneID then
-            ns.ScanMembers(listing.members, listing.zoneID)
+            ns.ScanListing(listing.members, listing.zoneID)
             ReloadUI()
         end
     end)

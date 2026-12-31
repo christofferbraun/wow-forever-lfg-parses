@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 
 DEFAULT_WOW = r"C:\Program Files (x86)\World of Warcraft\_forever_"
+PREVIOUS_DEFAULT_CAP = 500
+DEFAULT_CAP = 1000
 
 
 def appdata_dir() -> Path:
@@ -36,7 +38,7 @@ def load_config() -> dict:
         "wow_path": DEFAULT_WOW,
         "autostart": False,
         "paused": False,
-        "points_cap_per_hour": 1000,
+        "points_cap_per_hour": DEFAULT_CAP,
     }
     if path.is_file():
         try:
@@ -45,6 +47,11 @@ def load_config() -> dict:
                 data.update(stored)
         except (OSError, json.JSONDecodeError):
             pass
+    # v0.1.0 wrote the old default of 500 into config.json on first save.
+    if data.get("points_cap_per_hour") == PREVIOUS_DEFAULT_CAP:
+        data["points_cap_per_hour"] = DEFAULT_CAP
+        if path.is_file():
+            save_config(data)
     return data
 
 
