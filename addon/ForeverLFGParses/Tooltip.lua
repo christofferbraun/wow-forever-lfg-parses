@@ -18,12 +18,11 @@ local function FindKnownName(text)
     end
     local cleaned = ns.NormalizeName(text)
     if cleaned and ns.HasSurname(cleaned) then
-        local row = ns.Lookup(cleaned)
-        if row or (ForeverLFGParsesDB and ForeverLFGParsesDB.players and ForeverLFGParsesDB.players[cleaned:lower()]) then
+        local db = ForeverLFGParsesDB and ForeverLFGParsesDB.players
+        if db and db[cleaned:lower()] then
             return cleaned
         end
     end
-    -- Tooltip titles sometimes include level or class after the name.
     local db = ForeverLFGParsesDB and ForeverLFGParsesDB.players
     if type(db) ~= "table" then
         return nil
@@ -40,13 +39,23 @@ local function FindKnownName(text)
     return nil
 end
 
+local function ZoneForName(name)
+    local key = ns.NameKey(name)
+    local player = key and ForeverLFGParsesDB and ForeverLFGParsesDB.players and ForeverLFGParsesDB.players[key]
+    local zoneID = player and tonumber(player.zoneID)
+    if zoneID and ns.RANKING_ZONES[zoneID] then
+        return zoneID
+    end
+    return nil
+end
+
 function ns.HookTooltip()
     if ns.tooltipHooked or not GameTooltip then
         return
     end
     ns.tooltipHooked = true
     GameTooltip:HookScript("OnShow", function(tooltip)
-        local ok, err = pcall(function()
+        local ok = pcall(function()
             if tooltip.ForeverLFGParsesBusy then
                 return
             end
@@ -54,8 +63,12 @@ function ns.HookTooltip()
             if not found then
                 return
             end
+            local zoneID = ZoneForName(found)
+            if not zoneID then
+                return
+            end
             tooltip.ForeverLFGParsesBusy = true
-            ns.AddTooltipLines(tooltip, found)
+            ns.AddTooltipLines(tooltip, found, nil, zoneID)
             tooltip.ForeverLFGParsesBusy = false
         end)
         if not ok then

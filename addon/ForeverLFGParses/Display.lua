@@ -1,9 +1,8 @@
 local ADDON, ns = ...
 
 ns.ZONE_LABELS = {
-    [3002] = "Hyjal",
+    [3002] = "Hyjal Summit",
     [3003] = "Barrow Deeps",
-    [3001] = "Onyxia",
 }
 
 function ns.ParseColor(value)
@@ -43,8 +42,11 @@ function ns.FormatPair(best, median)
     return bestText .. "|cff9d9d9d/|r" .. string.format("%s%.1f|r", ns.ColorCode(median), median)
 end
 
-function ns.ShortLabel(rawName)
-    local row, status = ns.Lookup(rawName)
+function ns.ShortLabel(rawName, zoneID)
+    local row, status = ns.Lookup(rawName, zoneID)
+    if status == "skip" then
+        return nil
+    end
     if status == "ok" and row then
         return ns.FormatPair(row.best, row.median)
     end
@@ -54,13 +56,19 @@ function ns.ShortLabel(rawName)
     return "|cff9d9d9dno data|r"
 end
 
-function ns.AddTooltipLines(tooltip, rawName, memberNames)
+function ns.AddTooltipLines(tooltip, rawName, memberNames, zoneID)
     if not tooltip or not rawName then
         return
     end
-    local row, status = ns.Lookup(rawName)
+    local row, status = ns.Lookup(rawName, zoneID)
+    if status == "skip" then
+        return
+    end
     tooltip:AddLine(" ")
     tooltip:AddLine("Warcraft Logs", 0.79, 0.64, 0.29)
+    if ns.ZONE_LABELS[zoneID] then
+        tooltip:AddLine(ns.ZONE_LABELS[zoneID], 0.8, 0.8, 0.8)
+    end
     if status == "pending" then
         tooltip:AddLine("Parse pending. Leave the companion app running, then /reload.", 0.7, 0.7, 0.7, true)
     elseif status ~= "ok" or not row then
@@ -70,19 +78,13 @@ function ns.AddTooltipLines(tooltip, rawName, memberNames)
         if row.role or row.metric then
             tooltip:AddDoubleLine("Role", (row.role or "") .. " (" .. (row.metric or "") .. ")", 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
         end
-        for _, zoneID in ipairs({ 3002, 3003, 3001 }) do
-            local zone = row.zones and (row.zones[zoneID] or row.zones[tostring(zoneID)])
-            if zone then
-                tooltip:AddDoubleLine(ns.ZONE_LABELS[zoneID], ns.FormatPair(zone.best, zone.median), 0.9, 0.9, 0.9, 1, 1, 1)
-            end
-        end
         if row.url and row.url ~= "" then
             tooltip:AddLine(row.url, 0.4, 0.7, 1, true)
             tooltip:AddLine("Copy the link with /flp link", 0.6, 0.6, 0.6)
         end
     end
     if memberNames and #memberNames > 1 then
-        local best, median, count = ns.GroupAverage(memberNames)
+        local best, median, count = ns.GroupAverage(memberNames, zoneID)
         if best then
             tooltip:AddDoubleLine("Group average (" .. count .. ")", ns.FormatPair(best, median), 1, 0.82, 0, 1, 1, 1)
         end

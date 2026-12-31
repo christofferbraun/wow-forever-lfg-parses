@@ -30,6 +30,44 @@ def _lua_number(value) -> str:
     return f"{number:.1f}"
 
 
+def _group_players(players: list[dict]) -> list[dict]:
+    grouped: dict[str, dict] = {}
+    for player in players:
+        key = name_key(player.get("name"))
+        if not key:
+            continue
+        row = grouped.get(key)
+        if row is None:
+            row = {
+                "name": player.get("name") or "",
+                "region": player.get("region") or "",
+                "ruleset": player.get("ruleset") or "",
+                "url": player.get("url") or "",
+                "zones": {},
+            }
+            grouped[key] = row
+        zone_id = player.get("zoneID")
+        if zone_id is None:
+            zones = player.get("zones") or {}
+            if len(zones) == 1:
+                zone_id = next(iter(zones))
+        if zone_id is None:
+            continue
+        zone_id = int(zone_id)
+        zone = (player.get("zones") or {}).get(zone_id) or (player.get("zones") or {}).get(str(zone_id)) or {}
+        row["zones"][zone_id] = {
+            "best": player.get("best") if player.get("best") is not None else zone.get("best"),
+            "median": player.get("median") if player.get("median") is not None else zone.get("median"),
+            "role": player.get("role") or "",
+            "metric": player.get("metric") or "",
+            "status": player.get("status") or "ok",
+            "updatedAt": int(player.get("updatedAt") or 0),
+        }
+        if player.get("url"):
+            row["url"] = player.get("url")
+    return [grouped[key] for key in sorted(grouped)]
+
+
 def render_lua(players: list[dict], generated_at: float | None = None) -> str:
     generated_at = time.time() if generated_at is None else generated_at
     lines = [
@@ -38,25 +76,22 @@ def render_lua(players: list[dict], generated_at: float | None = None) -> str:
         f"  generatedAt = {int(generated_at)},",
         "  players = {",
     ]
-    for player in sorted(players, key=lambda row: name_key(row.get("name"))):
+    for player in _group_players(players):
         key = name_key(player.get("name"))
         lines.append(f"    [{lua_string(key)}] = {{")
         lines.append(f"      name = {lua_string(player.get('name') or '')},")
         lines.append(f"      region = {lua_string(player.get('region') or '')},")
         lines.append(f"      ruleset = {lua_string(player.get('ruleset') or '')},")
-        lines.append(f"      role = {lua_string(player.get('role') or '')},")
-        lines.append(f"      metric = {lua_string(player.get('metric') or '')},")
-        lines.append(f"      best = {_lua_number(player.get('best'))},")
-        lines.append(f"      median = {_lua_number(player.get('median'))},")
         lines.append(f"      url = {lua_string(player.get('url') or '')},")
-        lines.append(f"      status = {lua_string(player.get('status') or 'ok')},")
-        lines.append(f"      updatedAt = {int(player.get('updatedAt') or generated_at)},")
-        zones = player.get("zones") or {}
         lines.append("      zones = {")
-        for zone_id, zone in zones.items():
+        for zone_id, zone in sorted((player.get("zones") or {}).items()):
             lines.append(f"        [{int(zone_id)}] = {{")
             lines.append(f"          best = {_lua_number(zone.get('best'))},")
             lines.append(f"          median = {_lua_number(zone.get('median'))},")
+            lines.append(f"          role = {lua_string(zone.get('role') or '')},")
+            lines.append(f"          metric = {lua_string(zone.get('metric') or '')},")
+            lines.append(f"          status = {lua_string(zone.get('status') or 'ok')},")
+            lines.append(f"          updatedAt = {int(zone.get('updatedAt') or generated_at)},")
             lines.append("        },")
         lines.append("      },")
         lines.append("    },")

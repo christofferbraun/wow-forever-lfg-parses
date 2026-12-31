@@ -7,6 +7,7 @@
 ## OptionalDeps: ForeverLFGParses_Data, LFGForever, Dicebound_Group, LFGBulletinBoard
 
 Names.lua
+Zones.lua
 Data.lua
 Capture.lua
 Display.lua

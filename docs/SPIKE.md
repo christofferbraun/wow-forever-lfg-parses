@@ -79,35 +79,37 @@ https://forever.warcraftlogs.com/character/us/normal/Goballistic%20Prfrslifeafk
 
 ## Zones
 
-Expansion 3001 is Forever. Rankings are read from:
+Expansion 3001 is Forever. Rankings used by this tool:
 
 | Zone ID | Raid | Size | Difficulty used by rankings |
 | --- | --- | --- | --- |
 | 3002 | Hyjal Summit | 20 | 3 |
 | 3003 | Barrow Deeps | 10 | 3 |
-| 3001 | Onyxia | 40 | 3 |
 
-Zones 3004, 3005, and 3006 return `Unable to load rankings data for this zone.` Zones 3500-3503 are Complete Raid zones. Zone 3000 is Dungeons. The companion queries only 3002, 3003, and 3001.
+Onyxia (zone 3001) is not looked up and is not displayed. Zones 3004, 3005, and 3006 return `Unable to load rankings data for this zone.` Zones 3500-3503 are Complete Raid zones. Zone 3000 is Dungeons. The companion queries only the one raid on the listing, and only when that raid is 3002 or 3003.
 
-`zoneRankings(zoneID: X, metric: hps)` works for healers. `metric: dps` is used for everyone else. When the listing includes a spec, a healing spec selects `hps`. The JSON includes `bestPerformanceAverage`, `medianPerformanceAverage`, and `rankings[]` entries with `rankPercent`, `medianPercent`, `totalKills`, and `spec`.
+Group Finder activity IDs from the English 1.60.1 dump: Hyjal Summit `1987`, The Barrow Deeps `1988`. Onyxia's Lair `838` and `1612` are ignored. Activity `1991` is the Hyjal quest zone, not the raid. Listing text such as `Hyjal`, `HS`, `Barrow`, and `BD` maps to those two zones. `Ony` and `Onyxia` do not.
+
+`zoneRankings(zoneID: X, metric: hps)` works for healers. `metric: dps` is used for DPS and tanks. The JSON includes `bestPerformanceAverage`, `medianPerformanceAverage`, and `rankings[]` entries with `rankPercent`, `medianPercent`, `totalKills`, and `spec`.
 
 ## Point cost
 
-One request with the character lookup plus aliased `zoneRankings` for the three ranking zones costs roughly **8-16 points**. A measured request with 6 aliased zones, including 3 zones that error, cost **16 points**.
+The earlier live measurement was a character lookup plus aliased `zoneRankings` for several zones: roughly **8-16 points**, and **16 points** for 6 aliased zones including 3 that error.
 
-The companion batches several characters in one GraphQL document with aliases, checks `rateLimitData` before the batch, and logs the points spent before and after.
+A lookup now asks for one character and one `zoneRankings` field for the listed raid. This environment does not have the owner's Warcraft Logs credentials, so that single-zone request was not remeasured here. The companion measures each request from `rateLimitData` (`pointsSpentThisHour` before and after, plus `currentRequest` when present) and logs `cost` and `per_lookup`.
+
+The companion batches several player-and-raid pairs in one GraphQL document with aliases, checks `rateLimitData` before the batch, and spends points in this order: DPS, healer, tank, then unknown role. Within a role, recently seen listings go first. A pure DPS class with no listing role counts as DPS. Cache entries are per player and zone, with a 7-day TTL.
 
 ## Sample parse used by tests
 
-Owner sample, used as the fixture in `companion/tests/fixtures/sample_rankings.json`:
+Owner sample, used as the fixture in `companion/tests/fixtures/sample_rankings.json`. Display uses only the raid on the listing:
 
 | Raid | Best | Median |
 | --- | --- | --- |
 | Hyjal Summit (3002) | 80.2 | 73.3 |
 | Barrow Deeps (3003) | 54.5 | 54.5 |
-| Onyxia (3001) | 56.7 | 51.1 |
 
-The displayed combined averages are the mean of those three zones: best 63.8, median 59.6.
+The Onyxia sample (56.7 / 51.1) is kept in the fixture only as a historical reading. Onyxia listings are not queried.
 
 ## LFG frames used by the inline adapters
 
@@ -126,3 +128,5 @@ Each adapter activates only when its frame exists and ignores errors if a later 
 - Whether live LFG APIs return `First Surname` or `First Surname-Realm`. The companion accepts both.
 - Inline column placement on each of the five UIs.
 - Tooltip hook behavior on secret or restricted name values.
+- The measured point cost of one character plus one `zoneRankings` field. The companion logs that cost on each live request.
+- Whether every LFG UI exposes the listing role. When it does not, pure DPS classes are queued as DPS and other classes wait behind known roles.

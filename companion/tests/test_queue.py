@@ -22,6 +22,27 @@ def test_requeue_updates_priority_without_duplicating():
     assert queue.pop()["key"] == "other name"
 
 
+def test_role_priority_then_recent_within_role():
+    queue = LookupQueue()
+    queue.push({"key": "tank-new", "name": "Tank New", "role": "TANK", "lastSeen": 90})
+    queue.push({"key": "heal-old", "name": "Heal Old", "role": "HEALER", "lastSeen": 10})
+    queue.push({"key": "dps-old", "name": "Dps Old", "role": "DAMAGER", "lastSeen": 20})
+    queue.push({"key": "dps-new", "name": "Dps New", "role": "DAMAGER", "lastSeen": 80})
+    queue.push({"key": "mage", "name": "Mage Pure", "class": "MAGE", "lastSeen": 70})
+    queue.push({"key": "unknown", "name": "Unknown Role", "class": "PRIEST", "lastSeen": 100})
+    queue.push({"key": "heal-new", "name": "Heal New", "role": "HEALER", "lastSeen": 60})
+    order = [queue.pop()["key"] for _ in range(7)]
+    assert order == [
+        "dps-new",
+        "mage",
+        "dps-old",
+        "heal-new",
+        "heal-old",
+        "tank-new",
+        "unknown",
+    ]
+
+
 def test_pop_batch_respects_size():
     queue = LookupQueue()
     for index in range(5):

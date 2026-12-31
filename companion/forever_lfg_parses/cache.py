@@ -31,8 +31,9 @@ class ParseCache:
         self._conn.close()
 
     @staticmethod
-    def make_key(region: str, ruleset: str, name_key: str, role: str | None) -> str:
-        return f"{region}|{ruleset}|{name_key}|{role or 'best'}"
+    def make_key(region: str, ruleset: str, name_key: str, role: str | None, zone_id: int | None = None) -> str:
+        zone = int(zone_id) if zone_id is not None else 0
+        return f"{region}|{ruleset}|{name_key}|{zone}|{role or 'best'}"
 
     def get(self, cache_key: str, now: float | None = None) -> dict | None:
         now = time.time() if now is None else now

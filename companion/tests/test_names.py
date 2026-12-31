@@ -28,9 +28,13 @@ def test_region_ids_from_live_spike():
     )
 
 
-def test_saved_variables_fixture_orders_recent_first():
+def test_saved_variables_keep_only_hyjal_and_barrow_listings():
     path = Path(__file__).parent / "fixtures" / "ForeverLFGParses.lua"
     rows = load_seen_players(path)
-    assert [row["name"] for row in rows] == ["Ayo Xd", "Goballistic Prfrslifeafk"]
+    assert [(row["name"], row["zoneID"]) for row in rows] == [
+        ("Ayo Xd", 3003),
+        ("Goballistic Prfrslifeafk", 3002),
+    ]
     assert rows[1]["ruleset"] == "normal"
     assert rows[0]["region"] == "EU"
+    assert rows[0]["role"] == "HEALER"

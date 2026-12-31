@@ -16,14 +16,28 @@ local function EnsureLabel(row, anchor)
     return label
 end
 
-local function Paint(row, rawName, anchor)
+local function Paint(row, rawName, anchor, zoneID, info)
     if not row or not rawName then
         return
     end
-    ns.RememberPlayer(rawName)
     local label = EnsureLabel(row, anchor)
-    label:SetText(ns.ShortLabel(rawName))
+    if not zoneID or not ns.RANKING_ZONES[zoneID] then
+        label:SetText("")
+        label:Hide()
+        return
+    end
+    info = info or {}
+    info.zoneID = zoneID
+    ns.RememberPlayer(rawName, info)
+    local text = ns.ShortLabel(rawName, zoneID)
+    if not text then
+        label:SetText("")
+        label:Hide()
+        return
+    end
+    label:SetText(text)
     label:Show()
+    row.ForeverLFGZone = zoneID
 end
 
 local function ScanChildren(frame, visitor, depth)
@@ -37,7 +51,13 @@ local function ScanChildren(frame, visitor, depth)
     end
 end
 
--- Base Forever group finder.
+local function FontText(font)
+    if font and font.GetText then
+        return font:GetText()
+    end
+    return nil
+end
+
 function ns.RefreshBlizzard()
     Safe(function()
         if not LFGBrowseFrame or not LFGBrowseFrame.IsShown or not LFGBrowseFrame:IsShown() then
@@ -46,6 +66,7 @@ function ns.RefreshBlizzard()
         ScanChildren(LFGBrowseFrame, function(child)
             if child.resultID and child.Name and C_LFGList and C_LFGList.GetSearchResultInfo then
                 local info = C_LFGList.GetSearchResultInfo(child.resultID)
+                local zoneID = ns.SearchResultZone(info)
                 local leader = info and info.leaderName
                 if leader then
                     local names = { leader }
@@ -54,14 +75,17 @@ function ns.RefreshBlizzard()
                         local member = C_LFGList.GetSearchResultPlayerInfo(child.resultID, index)
                         if member and member.name then
                             names[#names + 1] = member.name
-                            ns.RememberPlayer(member.name, {
-                                classFilename = member.classFilename,
-                                specName = member.specName,
-                                role = member.assignedRole,
-                            })
+                            if zoneID then
+                                ns.RememberPlayer(member.name, {
+                                    zoneID = zoneID,
+                                    classFilename = member.classFilename,
+                                    specName = member.specName,
+                                    role = member.assignedRole,
+                                })
+                            end
                         end
                     end
-                    Paint(child, leader, child.Name)
+                    Paint(child, leader, child.Name, zoneID)
                     child.ForeverLFGMembers = names
                 end
             end
@@ -69,7 +93,6 @@ function ns.RefreshBlizzard()
     end)
 end
 
--- LFG - How It Should Be keeps row.entry and row.name.
 function ns.RefreshHowItShouldBe()
     Safe(function()
         if not LFGBrowseFrame then
@@ -80,14 +103,22 @@ function ns.RefreshHowItShouldBe()
             if type(entry) == "table" and child.name and child.name.SetText then
                 local raw = entry.name or (entry.leader and entry.leader.name)
                 if raw then
-                    Paint(child, raw, child.name)
+                    local zoneID = ns.ZoneFromListing(entry.activityIDs, {
+                        entry.activity,
+                        entry.activities and entry.activities[1],
+                        entry.comment,
+                        entry.title,
+                    })
+                    Paint(child, raw, child.name, zoneID, {
+                        class = entry.class or (entry.leader and entry.leader.class),
+                        role = entry.role or (entry.leader and entry.leader.role),
+                    })
                 end
             end
         end)
     end)
 end
 
--- Group Bulletin Board request rows.
 function ns.RefreshBulletinBoard()
     Safe(function()
         local board = GroupBulletinBoardFrame
@@ -101,13 +132,19 @@ function ns.RefreshBulletinBoard()
                 raw = child.Name:GetText()
             end
             if raw and child.Name then
-                Paint(child, raw, child.Time or child.Name)
+                local zoneID = ns.ZoneFromListing(nil, {
+                    request and request.message,
+                    request and request.dungeon,
+                    FontText(child.Dungeon),
+                }, request and request.dungeon)
+                Paint(child, raw, child.Time or child.Name, zoneID, {
+                    class = request and request.class,
+                })
             end
         end)
     end)
 end
 
--- LFG Forever rows expose row.Name.
 function ns.RefreshLFGForever()
     Safe(function()
         local frame = LFGForeverFrame
@@ -118,14 +155,15 @@ function ns.RefreshLFGForever()
             if child.Name and child.Name.GetText then
                 local raw = child.Name:GetText()
                 if raw and raw ~= "" then
-                    Paint(child, raw, child.Name)
+                    local info = child.resultID and C_LFGList and C_LFGList.GetSearchResultInfo and C_LFGList.GetSearchResultInfo(child.resultID)
+                    local zoneID = ns.SearchResultZone(info) or ns.ZoneFromText(FontText(child.ActivityName))
+                    Paint(child, raw, child.Name, zoneID)
                 end
             end
         end)
     end)
 end
 
--- Dicebound rows keep the player on row.e.name. row.name is the activity title.
 function ns.RefreshDicebound()
     Safe(function()
         local frame = DiceboundFinderFrame
@@ -135,11 +173,25 @@ function ns.RefreshDicebound()
         ScanChildren(frame, function(child)
             local entry = child.e
             if type(entry) == "table" and entry.name then
-                Paint(child, entry.name, child.meta or child.name)
-                if entry.data and type(entry.data.members) == "table" then
+                local listing = entry.listing or entry.l or entry
+                local zoneID = ns.ZoneFromListing(listing.activityIDs or entry.activityIDs, {
+                    listing.activity,
+                    entry.activity,
+                    entry.d and entry.d[1],
+                    FontText(child.name),
+                })
+                Paint(child, entry.name, child.meta or child.name, zoneID, {
+                    class = entry.class,
+                    role = entry.role,
+                })
+                if zoneID and entry.data and type(entry.data.members) == "table" then
                     for _, member in ipairs(entry.data.members) do
                         if member and member.name then
-                            ns.RememberPlayer(member.name, { class = member.class, role = member.role })
+                            ns.RememberPlayer(member.name, {
+                                zoneID = zoneID,
+                                class = member.class,
+                                role = member.role,
+                            })
                         end
                     end
                 end
@@ -150,11 +202,7 @@ end
 
 function ns.RefreshAdapters()
     ns.RefreshBlizzard()
-    if LFGEnhanced or (LFGBrowseFrame and not LFGForeverFrame) then
-        ns.RefreshHowItShouldBe()
-    else
-        ns.RefreshHowItShouldBe()
-    end
+    ns.RefreshHowItShouldBe()
     ns.RefreshBulletinBoard()
     ns.RefreshLFGForever()
     ns.RefreshDicebound()

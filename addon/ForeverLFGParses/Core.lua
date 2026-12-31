@@ -29,7 +29,8 @@ end
 
 local function ShowLink(raw)
     local name = ns.NormalizeName(raw or "")
-    local row = name and ns.Lookup(name)
+    local zoneID = name and ForeverLFGParsesDB and ForeverLFGParsesDB.players and ForeverLFGParsesDB.players[name:lower()] and ForeverLFGParsesDB.players[name:lower()].zoneID
+    local row = name and ns.Lookup(name, zoneID)
     local ruleset = ns.LocalRuleset()
     local region = ns.RegionSlug():lower()
     local url = row and row.url

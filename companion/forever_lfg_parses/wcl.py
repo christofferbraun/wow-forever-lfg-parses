@@ -11,7 +11,8 @@ import time
 import requests
 
 from .names import has_surname, normalize_name, region_slug
-from .parses import ZONES, build_record, choose_role, metric_for_listing, summarize_role
+from .parses import build_record, choose_role, metric_for_listing, summarize_zone
+from .zones import is_ranking_zone
 
 log = logging.getLogger("forever_lfg_parses")
 
@@ -108,32 +109,29 @@ class WCLClient:
         usable = []
         for player in players:
             name = normalize_name(player.get("name"))
-            if has_surname(name):
+            zone_id = player.get("zoneID")
+            if has_surname(name) and is_ranking_zone(zone_id):
                 row = dict(player)
                 row["name"] = name
+                row["zoneID"] = int(zone_id)
                 usable.append(row)
         if not usable:
             return [], self.rate_limit()
 
         parts = [f"rateLimitData {{ {RATE_FIELDS} }}"]
         for index, player in enumerate(usable):
-            metric = metric_for_listing(player.get("role"), player.get("spec"))
-            metrics = ["dps", "hps"] if metric is None else [metric]
-            aliases = []
-            for metric_name in metrics:
-                for zone_id in ZONES:
-                    aliases.append(
-                        f"{metric_name}_{zone_id}: zoneRankings(zoneID: {zone_id}, metric: {metric_name})"
-                    )
+            metric = metric_for_listing(player.get("role"), player.get("spec"), player.get("class"))
+            zone_id = player["zoneID"]
+            alias = f"ranking: zoneRankings(zoneID: {zone_id}, metric: {metric})"
             region = region_slug(player.get("region") or "US")
             ruleset = player.get("ruleset") or "normal"
             parts.append(
-                "c{index}: characterData {{ character(name: \"{name}\", serverSlug: \"{slug}\", serverRegion: \"{region}\") {{ id name classID {aliases} }} }}".format(
+                "c{index}: characterData {{ character(name: \"{name}\", serverSlug: \"{slug}\", serverRegion: \"{region}\") {{ id name classID {alias} }} }}".format(
                     index=index,
                     name=_escape(player["name"]),
                     slug=_escape(ruleset),
                     region=_escape(region),
-                    aliases=" ".join(aliases),
+                    alias=alias,
                 )
             )
         data = self.graphql("query { " + " ".join(parts) + " }")
@@ -147,20 +145,13 @@ class WCLClient:
                 missing["_miss"] = True
                 records.append(missing)
                 continue
-            metric = metric_for_listing(player.get("role"), player.get("spec"))
-            metrics = ["dps", "hps"] if metric is None else [metric]
-            by_metric = {}
-            for metric_name in metrics:
-                zones = {}
-                for zone_id in ZONES:
-                    payload = character.get(f"{metric_name}_{zone_id}")
-                    zones[zone_id] = payload if isinstance(payload, dict) else {}
-                by_metric[metric_name] = summarize_role(zones)
-            dps = by_metric.get("dps") or {"best": None, "median": None, "zones": {}}
-            hps = by_metric.get("hps") or {"best": None, "median": None, "zones": {}}
-            role, chosen, summary = choose_role(player.get("role"), dps, hps, player.get("spec"))
+            payload = character.get("ranking")
+            summary = summarize_zone(player["zoneID"], payload if isinstance(payload, dict) else None)
+            role, metric, summary = choose_role(
+                player.get("role"), summary, player.get("class"), player.get("spec")
+            )
             status = "ok" if summary.get("best") is not None else "nodata"
-            records.append(build_record(player, role, chosen, summary, status=status))
+            records.append(build_record(player, role, metric, summary, status=status))
         return records, rate
 
     def lookup_character(self, player: dict) -> tuple[dict, dict]:

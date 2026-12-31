@@ -1,6 +1,7 @@
 """Priority queue of character lookups.
 
-Recently seen names come first. A name already queued is refreshed in place.
+DPS first, then healers, then tanks, then unknown roles. Within a role,
+recently seen listings come first. A listing already queued is refreshed in place.
 """
 
 from __future__ import annotations
@@ -9,9 +10,12 @@ import heapq
 import time
 from dataclasses import dataclass, field
 
+from .parses import role_rank
+
 
 @dataclass(order=True)
 class _Item:
+    role_rank: int
     sort_seen: float
     seq: int
     key: str = field(compare=False)
@@ -32,7 +36,13 @@ class LookupQueue:
         raw_seen = player.get("lastSeen")
         last_seen = time.time() if raw_seen is None else float(raw_seen)
         self._seq += 1
-        item = _Item(sort_seen=-last_seen, seq=self._seq, key=key, payload=dict(player))
+        item = _Item(
+            role_rank=role_rank(player.get("role"), player.get("class"), player.get("spec")),
+            sort_seen=-last_seen,
+            seq=self._seq,
+            key=key,
+            payload=dict(player),
+        )
         self._pending[key] = item
         heapq.heappush(self._heap, item)
 

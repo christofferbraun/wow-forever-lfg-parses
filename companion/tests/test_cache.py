@@ -5,9 +5,11 @@ from forever_lfg_parses.cache import ParseCache
 
 def test_cache_round_trip_and_ttl(tmp_path):
     cache = ParseCache(tmp_path / "cache.sqlite", ttl_seconds=60)
-    key = cache.make_key("US", "normal", "goballistic prfrslifeafk", "DAMAGER")
-    cache.put(key, {"name": "Goballistic Prfrslifeafk", "best": 63.8}, now=1000)
-    assert cache.get(key, now=1030)["best"] == 63.8
+    key = cache.make_key("US", "normal", "goballistic prfrslifeafk", "DAMAGER", 3002)
+    other = cache.make_key("US", "normal", "goballistic prfrslifeafk", "DAMAGER", 3003)
+    cache.put(key, {"name": "Goballistic Prfrslifeafk", "best": 80.2, "zoneID": 3002}, now=1000)
+    assert cache.get(key, now=1030)["best"] == 80.2
+    assert cache.get(other, now=1030) is None
     assert cache.get(key, now=1061) is None
     cache.close()
 

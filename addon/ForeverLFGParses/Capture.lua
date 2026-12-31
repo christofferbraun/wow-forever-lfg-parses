@@ -7,6 +7,10 @@ local function DB()
 end
 
 function ns.RememberPlayer(rawName, info)
+    local zoneID = info and tonumber(info.zoneID)
+    if not zoneID or not ns.RANKING_ZONES[zoneID] then
+        return
+    end
     local name, embedded = ns.NormalizeName(rawName)
     if not name or not ns.HasSurname(name) then
         return
@@ -23,12 +27,22 @@ function ns.RememberPlayer(rawName, info)
     row.region = region
     row.ruleset = embedded or (info and info.ruleset) or row.ruleset or ruleset
     row.realm = realm
+    row.listings = row.listings or {}
+    local listing = row.listings[zoneID] or {}
+    listing.zoneID = zoneID
+    listing.activity = (info and info.activity) or listing.activity
     if info then
-        row.class = info.class or info.classFilename or row.class
-        row.spec = info.spec or info.specName or row.spec
-        row.role = info.role or info.assignedRole or row.role
+        listing.class = info.class or info.classFilename or listing.class
+        listing.spec = info.spec or info.specName or listing.spec
+        listing.role = info.role or info.assignedRole or listing.role
+        row.class = listing.class or row.class
+        row.spec = listing.spec or row.spec
+        row.role = listing.role or row.role
     end
-    row.lastSeen = time()
+    listing.lastSeen = time()
+    row.listings[zoneID] = listing
+    row.zoneID = zoneID
+    row.lastSeen = listing.lastSeen
     db.players[key] = row
 end
 
@@ -54,7 +68,6 @@ function ns.CaptureSearchResults()
     end
     local ok, _total, results = pcall(C_LFGList.GetSearchResults)
     if not ok or type(results) ~= "table" then
-        -- Some clients return the id list directly.
         if ok and type(_total) == "table" then
             results = _total
         else
@@ -63,25 +76,34 @@ function ns.CaptureSearchResults()
     end
     for _, resultID in ipairs(results) do
         local info = C_LFGList.GetSearchResultInfo and C_LFGList.GetSearchResultInfo(resultID)
-        local count = info and info.numMembers or 1
-        for index = 1, count do
-            local member = C_LFGList.GetSearchResultPlayerInfo and C_LFGList.GetSearchResultPlayerInfo(resultID, index)
-            if member and member.name then
-                ns.RememberPlayer(member.name, {
-                    classFilename = member.classFilename,
-                    specName = member.specName,
-                    role = member.assignedRole or RoleFromLFG(member.lfgRoles),
-                })
+        local zoneID = ns.SearchResultZone(info)
+        if zoneID then
+            local count = info and info.numMembers or 1
+            for index = 1, count do
+                local member = C_LFGList.GetSearchResultPlayerInfo and C_LFGList.GetSearchResultPlayerInfo(resultID, index)
+                if member and member.name then
+                    ns.RememberPlayer(member.name, {
+                        zoneID = zoneID,
+                        activity = info and (info.name or info.comment),
+                        classFilename = member.classFilename,
+                        specName = member.specName,
+                        role = member.assignedRole or RoleFromLFG(member.lfgRoles),
+                    })
+                end
             end
-        end
-        if info and info.leaderName then
-            ns.RememberPlayer(info.leaderName)
+            if info and info.leaderName then
+                ns.RememberPlayer(info.leaderName, { zoneID = zoneID, activity = info.name or info.comment })
+            end
         end
     end
 end
 
 function ns.CaptureApplicants()
     if not C_LFGList or not C_LFGList.GetApplicants then
+        return
+    end
+    local zoneID = ns.ActiveEntryZone()
+    if not zoneID then
         return
     end
     local ok, applicants = pcall(C_LFGList.GetApplicants)
@@ -104,7 +126,7 @@ function ns.CaptureApplicants()
                         role = "DAMAGER"
                     end
                 end
-                ns.RememberPlayer(name, { class = class, role = role })
+                ns.RememberPlayer(name, { zoneID = zoneID, class = class, role = role })
             end
         end
     end

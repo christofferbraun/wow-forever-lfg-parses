@@ -12,6 +12,7 @@ from .config import cache_path
 from .luawriter import write_data_file
 from .names import RULESET_SLUGS, name_key
 from .parses import build_record
+from .zones import is_ranking_zone
 from .queue import LookupQueue
 from .ratelimit import DEFAULT_CAP_PER_HOUR, RateLimiter
 from .savedvars import find_saved_variable_files, load_seen_players
@@ -20,7 +21,7 @@ from .wcl import WCLClient, WCLError
 log = logging.getLogger("forever_lfg_parses")
 
 BATCH_SIZE = 4
-ESTIMATED_COST_PER_CHARACTER = 12.0
+ESTIMATED_COST_PER_LOOKUP = 6.0
 POLL_SECONDS = 5.0
 
 
@@ -103,6 +104,8 @@ class CompanionWorker:
                 log.exception("could not read %s", path)
                 continue
             for player in players:
+                if not is_ranking_zone(player.get("zoneID")):
+                    continue
                 stamp = float(player.get("lastSeen") or 0)
                 previous = self._seen_stamp.get(player["key"])
                 if previous is not None and stamp <= previous:
@@ -112,12 +115,13 @@ class CompanionWorker:
                     self.queue.push(player)
 
     def _cached(self, player: dict) -> dict | None:
-        role = player.get("role") or player.get("spec") or "best"
+        role = player.get("role") or player.get("class") or "best"
         key = self.cache.make_key(
             player.get("region") or "US",
             player.get("ruleset") or "normal",
-            player["key"],
+            player.get("nameKey") or player["key"],
             role,
+            player.get("zoneID"),
         )
         return self.cache.get(key)
 
@@ -143,7 +147,7 @@ class CompanionWorker:
             log.warning("rate limit check failed: %s; backoff %.1fs", exc, delay)
             return
 
-        estimated = ESTIMATED_COST_PER_CHARACTER * BATCH_SIZE
+        estimated = ESTIMATED_COST_PER_LOOKUP * BATCH_SIZE
         if not self.limiter.allow(estimated):
             wait = self.limiter.seconds_until_allowed(estimated)
             log.info("holding lookups; budget wait %.1fs", wait)
@@ -161,12 +165,21 @@ class CompanionWorker:
         try:
             records, rate = self.client.lookup_batch(batch)
             cost = self.limiter.measure_cost(before, rate)
+            per_lookup = (cost / len(batch)) if batch else cost
             self.status["last_cost"] = cost
             self.status["points_spent"] = rate.get("pointsSpentThisHour") or self.status["points_spent"]
-            log.info("batch size=%s cost=%s spent=%s", len(batch), cost, self.status["points_spent"])
+            log.info(
+                "single-zone batch size=%s cost=%s per_lookup=%s spent=%s",
+                len(batch),
+                cost,
+                round(per_lookup, 2),
+                self.status["points_spent"],
+            )
             by_key = {player["key"]: player for player in batch}
             for record in records:
-                source = by_key.get(record.get("key") or name_key(record.get("name")))
+                source = by_key.get(record.get("key")) or by_key.get(
+                    f"{record.get('nameKey') or name_key(record.get('name'))}|{record.get('zoneID')}"
+                )
                 if record.get("_miss"):
                     self._retry_other_rulesets(source or record)
                     continue
@@ -185,7 +198,7 @@ class CompanionWorker:
         for slug in RULESET_SLUGS:
             if slug in tried:
                 continue
-            if not self.limiter.allow(ESTIMATED_COST_PER_CHARACTER):
+            if not self.limiter.allow(ESTIMATED_COST_PER_LOOKUP):
                 retry = dict(player)
                 retry["ruleset"] = slug
                 self.queue.push(retry)
@@ -197,7 +210,13 @@ class CompanionWorker:
             try:
                 records, rate = self.client.lookup_batch([attempt])
                 cost = self.limiter.measure_cost(before, rate)
-                log.info("ruleset retry %s slug=%s cost=%s", player.get("name"), slug, cost)
+                log.info(
+                    "ruleset retry %s zone=%s slug=%s cost=%s",
+                    player.get("name"),
+                    player.get("zoneID"),
+                    slug,
+                    cost,
+                )
             except WCLError as exc:
                 delay = self.limiter.fail(exc.retry_after)
                 log.warning("ruleset retry failed for %s: %s", player.get("name"), exc)
@@ -212,18 +231,24 @@ class CompanionWorker:
 
     def _store(self, record: dict, source: dict | None) -> None:
         role = None
+        zone_id = record.get("zoneID")
+        name_part = name_key(record.get("name"))
         if source:
-            role = source.get("role") or source.get("spec") or "best"
+            role = source.get("role") or source.get("class") or "best"
+            zone_id = source.get("zoneID") or zone_id
+            name_part = source.get("nameKey") or name_part
         cache_key = self.cache.make_key(
             record.get("region") or "US",
             record.get("ruleset") or "normal",
-            name_key(record.get("name")),
+            name_part,
             role or "best",
+            zone_id,
         )
         self.cache.put(cache_key, record)
         log.info(
-            "stored %s best=%s median=%s status=%s",
+            "stored %s zone=%s best=%s median=%s status=%s",
             record.get("name"),
+            zone_id,
             record.get("best"),
             record.get("median"),
             record.get("status"),

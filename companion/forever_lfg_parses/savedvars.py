@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from .names import has_surname, name_key, region_slug, ruleset_from_realm, split_name_and_realm
+from .zones import is_ranking_zone, zone_from_listing
 
 _TOKEN = re.compile(
     r"""
@@ -171,18 +172,37 @@ def load_seen_players(path: Path) -> list[dict]:
         if not name or not has_surname(name):
             continue
         item_ruleset = item.get("ruleset") or embedded_ruleset or ruleset_from_realm(item.get("realm")) or ruleset
-        rows.append(
-            {
-                "key": name_key(name),
-                "name": name,
-                "region": region_slug(item.get("region") or region),
-                "ruleset": item_ruleset,
-                "class": item.get("class"),
-                "spec": item.get("spec"),
-                "role": item.get("role"),
-                "lastSeen": float(item.get("lastSeen") or 0),
-            }
-        )
+        listings = item.get("listings")
+        listing_rows = []
+        if isinstance(listings, dict):
+            listing_rows = list(listings.items())
+        elif item.get("zoneID") is not None:
+            listing_rows = [(item.get("zoneID"), item)]
+        for zone_id, listing in listing_rows:
+            if not isinstance(listing, dict):
+                listing = item
+            zone = zone_id if is_ranking_zone(zone_id) else zone_from_listing(
+                listing.get("activityIDs") or item.get("activityIDs"),
+                [listing.get("activity"), item.get("activity"), listing.get("comment")],
+                listing.get("boardKey") or item.get("boardKey"),
+            )
+            if not is_ranking_zone(zone):
+                continue
+            zone = int(zone)
+            rows.append(
+                {
+                    "key": f"{name_key(name)}|{zone}",
+                    "nameKey": name_key(name),
+                    "name": name,
+                    "region": region_slug(item.get("region") or region),
+                    "ruleset": item_ruleset,
+                    "zoneID": zone,
+                    "class": listing.get("class") or item.get("class"),
+                    "spec": listing.get("spec") or item.get("spec"),
+                    "role": listing.get("role") or item.get("role"),
+                    "lastSeen": float(listing.get("lastSeen") or item.get("lastSeen") or 0),
+                }
+            )
     rows.sort(key=lambda row: row["lastSeen"], reverse=True)
     return rows
 

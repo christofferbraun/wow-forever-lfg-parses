@@ -2,7 +2,7 @@
 
 Shows Warcraft Logs parse averages for players listed in Looking For Group on World of Warcraft: Forever.
 
-Addons cannot call the network. The addon records full character names from LFG listings into SavedVariables. A Windows tray app reads those names, looks them up on Warcraft Logs Forever, and writes a Lua data file the addon loads on login or `/reload`.
+Addons cannot call the network. The addon records full character names, the listing role, and the raid of each Hyjal Summit or Barrow Deeps listing into SavedVariables. A Windows tray app reads those player-and-raid pairs, looks up only that raid on Warcraft Logs Forever, and writes a Lua data file the addon loads on login or `/reload`.
 
 ## Install
 
@@ -21,9 +21,9 @@ Credentials stay in `%APPDATA%\ForeverLFGParses\config.json`. They are never sto
 
 ## What you see
 
-Each known player shows best-performance average and median-performance average for Hyjal Summit, Barrow Deeps, and Onyxia, colored with Warcraft Logs parse colors. Healers use the healing metric. Other roles use damage. If the listing does not say, the higher of the two best averages is kept.
+Each known player shows that listing's raid only: best-performance average and median-performance average for Hyjal Summit or Barrow Deeps, colored with Warcraft Logs parse colors. Healers use the healing metric. DPS and tanks use damage. Onyxia, dungeon, and unknown listings show nothing and are not looked up.
 
-Group listings also show a group average. Hover a player for the per-raid numbers and the Warcraft Logs link. `/flp link First Surname` opens a box with the link selected so you can copy it.
+Group listings also show a group average for that same raid. Hover a player for that raid's numbers and the Warcraft Logs link. `/flp link First Surname` opens a box with the link selected so you can copy it.
 
 Inline labels are added, when those windows are present, to:
 
@@ -39,7 +39,9 @@ A GameTooltip hook covers other LFG rows.
 
 The tray menu shows queue size and points used, and can pause lookups, open config, or open the log.
 
-The free Forever key is limited to 1000 points per hour. The companion defaults to 500 points per hour. Change **Point cap per hour** in config if you want a different budget. Lookups are cached for 7 days. Recently seen names are looked up first.
+The free Forever key is limited to 1000 points per hour. The companion defaults to 500 points per hour. Change **Point cap per hour** in config if you want a different budget. Each lookup asks for one character and one raid. The log records the measured point cost of that request. Lookups are cached for 7 days per player and raid, so a second raid is fetched only when that player lists for it.
+
+The queue looks up DPS first, then healers, then tanks. The listing or application role is used when the LFG UI provides it. If the role is missing, a pure DPS class (hunter, mage, rogue, warlock) counts as DPS. Any other unknown role is looked up after those three. Within a role, recently seen listings come first.
 
 Python was chosen over .NET so the queue, cache, rate limiter, and Lua writer stay small and unit-tested, and PyInstaller can ship one Windows exe.
 

@@ -6,7 +6,7 @@ def test_forever_host_only():
     assert API_URL == "https://forever.warcraftlogs.com/api/v2/client"
 
 
-def test_batch_query_uses_live_lookup_shape():
+def test_batch_query_uses_one_zone_and_matching_metric():
     client = WCLClient("id", "secret")
     captured = {}
 
@@ -15,9 +15,9 @@ def test_batch_query_uses_live_lookup_shape():
         return {
             "rateLimitData": {
                 "limitPerHour": 1000,
-                "pointsSpentThisHour": 16,
+                "pointsSpentThisHour": 8,
                 "pointsResetIn": 100,
-                "currentRequest": {"total": 16},
+                "currentRequest": {"total": 8},
             },
             "c0": {"character": None},
             "c1": {"character": None},
@@ -27,35 +27,38 @@ def test_batch_query_uses_live_lookup_shape():
     records, rate = client.lookup_batch(
         [
             {
-                "key": "goballistic prfrslifeafk",
+                "key": "goballistic prfrslifeafk|3002",
                 "name": "Goballistic Prfrslifeafk",
                 "region": "US",
                 "ruleset": "normal",
                 "role": "DAMAGER",
+                "zoneID": 3002,
             },
             {
-                "key": "ayo xd",
+                "key": "ayo xd|3003",
                 "name": "Ayo Xd",
                 "region": "EU",
                 "ruleset": "pvp",
                 "role": "HEALER",
+                "zoneID": 3003,
+            },
+            {
+                "key": "ony player|3001",
+                "name": "Ony Player",
+                "region": "US",
+                "ruleset": "normal",
+                "role": "DAMAGER",
+                "zoneID": 3001,
             },
         ]
     )
     query = captured["query"]
     assert 'name: "Goballistic Prfrslifeafk"' in query
-    assert 'serverSlug: "normal"' in query
-    assert 'serverRegion: "US"' in query
+    assert "zoneID: 3002, metric: dps" in query
     assert 'name: "Ayo Xd"' in query
-    assert 'serverSlug: "pvp"' in query
-    assert 'serverRegion: "EU"' in query
-    assert "zoneID: 3002" in query
-    assert "zoneID: 3003" in query
-    assert "zoneID: 3001" in query
-    assert "metric: dps" in query
-    assert "metric: hps" in query
-    assert "zoneID: 3004" not in query
-    assert "zoneID: 3005" not in query
-    assert "zoneID: 3006" not in query
+    assert "zoneID: 3003, metric: hps" in query
+    assert "zoneID: 3001" not in query
+    assert "Ony Player" not in query
+    assert query.count("zoneRankings") == 2
     assert rate["limitPerHour"] == 1000
     assert all(row.get("_miss") for row in records)
