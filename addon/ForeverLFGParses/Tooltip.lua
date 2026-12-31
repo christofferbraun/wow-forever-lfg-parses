@@ -18,8 +18,10 @@ local function FindKnownName(text)
     end
     local cleaned = ns.NormalizeName(text)
     if cleaned and ns.HasSurname(cleaned) then
+        local key = cleaned:lower()
         local db = ForeverLFGParsesDB and ForeverLFGParsesDB.players
-        if db and db[cleaned:lower()] then
+        local data = ForeverLFGParsesData and ForeverLFGParsesData.players
+        if (db and db[key]) or (data and data[key]) or (ns.SeenListings and ns.SeenListings[key]) then
             return cleaned
         end
     end
@@ -46,6 +48,11 @@ local function ZoneForName(name)
     if zoneID and ns.RANKING_ZONES[zoneID] then
         return zoneID
     end
+    local seen = key and ns.SeenListings and ns.SeenListings[key]
+    zoneID = seen and tonumber(seen.zoneID)
+    if zoneID and ns.RANKING_ZONES[zoneID] then
+        return zoneID
+    end
     return nil
 end
 
@@ -68,7 +75,15 @@ function ns.HookTooltip()
                 return
             end
             tooltip.ForeverLFGParsesBusy = true
-            ns.AddTooltipLines(tooltip, found, nil, zoneID)
+            local names = nil
+            local seen = ns.SeenListings and ns.SeenListings[found:lower()]
+            if seen and seen.members then
+                names = {}
+                for _, member in ipairs(seen.members) do
+                    names[#names + 1] = type(member) == "table" and member.name or member
+                end
+            end
+            ns.AddTooltipLines(tooltip, found, names, zoneID)
             tooltip.ForeverLFGParsesBusy = false
         end)
         if not ok then

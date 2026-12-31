@@ -2,6 +2,7 @@ ForeverLFGParsesDB = {
 	["region"] = "US",
 	["ruleset"] = "normal",
 	["realm"] = "Normal",
+	["autoScan"] = false,
 	["players"] = {
 		["goballistic prfrslifeafk"] = {
 			["name"] = "Goballistic Prfrslifeafk-Normal",
@@ -10,6 +11,7 @@ ForeverLFGParsesDB = {
 			["listings"] = {
 				[3002] = {
 					["role"] = "DAMAGER",
+					["scan"] = true,
 					["lastSeen"] = 200,
 				},
 				[3001] = {
@@ -26,6 +28,7 @@ ForeverLFGParsesDB = {
 			["listings"] = {
 				[3003] = {
 					["role"] = "HEALER",
+					["scan"] = true,
 					["lastSeen"] = 300,
 				},
 			},

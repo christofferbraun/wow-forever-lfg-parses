@@ -38,3 +38,27 @@ def test_saved_variables_keep_only_hyjal_and_barrow_listings():
     assert rows[1]["ruleset"] == "normal"
     assert rows[0]["region"] == "EU"
     assert rows[0]["role"] == "HEALER"
+
+
+def test_unscanned_listings_are_ignored_until_auto_scan(tmp_path):
+    path = tmp_path / "ForeverLFGParses.lua"
+    path.write_text(
+        """
+ForeverLFGParsesDB = {
+  ["autoScan"] = false,
+  ["players"] = {
+    ["ayo xd"] = {
+      ["name"] = "Ayo Xd",
+      ["listings"] = {
+        [3003] = { ["role"] = "HEALER", ["lastSeen"] = 10 },
+      },
+    },
+  },
+}
+""",
+        encoding="utf-8",
+    )
+    assert load_seen_players(path) == []
+    path.write_text(path.read_text(encoding="utf-8").replace('["autoScan"] = false', '["autoScan"] = true'), encoding="utf-8")
+    rows = load_seen_players(path)
+    assert [(row["name"], row["zoneID"]) for row in rows] == [("Ayo Xd", 3003)]

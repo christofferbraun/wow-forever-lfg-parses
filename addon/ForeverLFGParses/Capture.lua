@@ -6,9 +6,16 @@ local function DB()
     return ForeverLFGParsesDB
 end
 
+function ns.AutoScanEnabled()
+    return ForeverLFGParsesDB and ForeverLFGParsesDB.autoScan and true or false
+end
+
 function ns.RememberPlayer(rawName, info)
     local zoneID = info and tonumber(info.zoneID)
     if not zoneID or not ns.RANKING_ZONES[zoneID] then
+        return
+    end
+    if not (info and info.scan) and not ns.AutoScanEnabled() then
         return
     end
     local name, embedded = ns.NormalizeName(rawName)
@@ -40,6 +47,9 @@ function ns.RememberPlayer(rawName, info)
         row.role = listing.role or row.role
     end
     listing.lastSeen = time()
+    if info and info.scan then
+        listing.scan = true
+    end
     row.listings[zoneID] = listing
     row.zoneID = zoneID
     row.lastSeen = listing.lastSeen
@@ -62,7 +72,83 @@ local function RoleFromLFG(roles)
     return nil
 end
 
+function ns.ApplicantMembers(zoneID)
+    local members = {}
+    zoneID = tonumber(zoneID)
+    if not zoneID or ns.ActiveEntryZone() ~= zoneID then
+        return members
+    end
+    if not C_LFGList or not C_LFGList.GetApplicants then
+        return members
+    end
+    local ok, applicants = pcall(C_LFGList.GetApplicants)
+    if not ok or type(applicants) ~= "table" then
+        return members
+    end
+    for _, applicantID in ipairs(applicants) do
+        local info = C_LFGList.GetApplicantInfo and C_LFGList.GetApplicantInfo(applicantID)
+        local count = info and info.numMembers or 1
+        for index = 1, count do
+            local name, class, _localized, _level, _itemLevel, _honor, tank, healer, damage, assignedRole = C_LFGList.GetApplicantMemberInfo(applicantID, index)
+            if name then
+                local role = assignedRole
+                if not role then
+                    if healer then
+                        role = "HEALER"
+                    elseif tank then
+                        role = "TANK"
+                    elseif damage then
+                        role = "DAMAGER"
+                    end
+                end
+                members[#members + 1] = { name = name, class = class, role = role }
+            end
+        end
+    end
+    return members
+end
+
+function ns.ScanListing(members, zoneID)
+    local all = {}
+    for _, member in ipairs(members or {}) do
+        all[#all + 1] = member
+    end
+    for _, member in ipairs(ns.ApplicantMembers(zoneID)) do
+        all[#all + 1] = member
+    end
+    return ns.ScanMembers(all, zoneID)
+end
+
+function ns.ScanMembers(members, zoneID)
+    zoneID = tonumber(zoneID)
+    if not zoneID or not ns.RANKING_ZONES[zoneID] then
+        return 0
+    end
+    local queued = 0
+    local seen = {}
+    for _, member in ipairs(members or {}) do
+        local raw = type(member) == "table" and member.name or member
+        local key = raw and ns.NameKey(raw)
+        if key and not seen[key] and ns.HasSurname(raw) then
+            seen[key] = true
+            local info = type(member) == "table" and member or {}
+            ns.RememberPlayer(raw, {
+                scan = true,
+                zoneID = zoneID,
+                class = info.class or info.classFilename,
+                spec = info.spec or info.specName,
+                role = info.role or info.assignedRole,
+            })
+            queued = queued + 1
+        end
+    end
+    return queued
+end
+
 function ns.CaptureSearchResults()
+    if not ns.AutoScanEnabled() then
+        return
+    end
     if not C_LFGList or not C_LFGList.GetSearchResults then
         return
     end
@@ -99,6 +185,9 @@ function ns.CaptureSearchResults()
 end
 
 function ns.CaptureApplicants()
+    if not ns.AutoScanEnabled() then
+        return
+    end
     if not C_LFGList or not C_LFGList.GetApplicants then
         return
     end

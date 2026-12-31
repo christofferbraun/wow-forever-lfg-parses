@@ -1,5 +1,7 @@
 local ADDON, ns = ...
 
+ns.SeenListings = ns.SeenListings or {}
+
 local function Safe(fn)
     local ok = pcall(fn)
     return ok
@@ -16,27 +18,83 @@ local function EnsureLabel(row, anchor)
     return label
 end
 
-local function Paint(row, rawName, anchor, zoneID, info)
+local function EnsureScanButton(row, anchor)
+    if row.ForeverLFGScanButton then
+        return row.ForeverLFGScanButton
+    end
+    local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+    button:SetSize(44, 18)
+    button:SetText("Scan")
+    button:SetPoint("RIGHT", row.ForeverLFGParseLabel or anchor or row, "LEFT", -4, 0)
+    button:SetScript("OnClick", function(self)
+        local listing = self.listing
+        if not listing then
+            return
+        end
+        ns.ScanListing(listing.members, listing.zoneID)
+        ReloadUI()
+    end)
+    row.ForeverLFGScanButton = button
+    return button
+end
+
+local function RememberSeen(members, zoneID)
+    for _, member in ipairs(members or {}) do
+        local raw = type(member) == "table" and member.name or member
+        local key = raw and ns.NameKey(raw)
+        if key then
+            ns.SeenListings[key] = { zoneID = zoneID, members = members }
+        end
+    end
+end
+
+local function HookShiftScan(row)
+    if row.ForeverLFGShiftHooked or not row.HookScript then
+        return
+    end
+    row.ForeverLFGShiftHooked = true
+    row:HookScript("OnClick", function(self)
+        if not IsShiftKeyDown or not IsShiftKeyDown() then
+            return
+        end
+        local listing = self.ForeverLFGScan
+        if listing and listing.zoneID then
+            ns.ScanListing(listing.members, listing.zoneID)
+            ReloadUI()
+        end
+    end)
+end
+
+local function Paint(row, rawName, anchor, zoneID, members)
     if not row or not rawName then
         return
     end
     local label = EnsureLabel(row, anchor)
+    local button = EnsureScanButton(row, anchor)
     if not zoneID or not ns.RANKING_ZONES[zoneID] then
         label:SetText("")
         label:Hide()
+        button:Hide()
+        row.ForeverLFGScan = nil
         return
     end
-    info = info or {}
-    info.zoneID = zoneID
-    ns.RememberPlayer(rawName, info)
+    members = members or { rawName }
+    RememberSeen(members, zoneID)
+    row.ForeverLFGScan = { zoneID = zoneID, members = members }
+    button.listing = row.ForeverLFGScan
+    button:Show()
+    HookShiftScan(row)
+    if ns.AutoScanEnabled() then
+        ns.ScanMembers(members, zoneID)
+    end
     local text = ns.ShortLabel(rawName, zoneID)
-    if not text then
+    if text then
+        label:SetText(text)
+        label:Show()
+    else
         label:SetText("")
         label:Hide()
-        return
     end
-    label:SetText(text)
-    label:Show()
     row.ForeverLFGZone = zoneID
 end
 
@@ -58,6 +116,30 @@ local function FontText(font)
     return nil
 end
 
+local function SearchMembers(resultID, leader)
+    local members = {}
+    if leader then
+        members[#members + 1] = leader
+    end
+    if not resultID or not C_LFGList or not C_LFGList.GetSearchResultInfo then
+        return members
+    end
+    local info = C_LFGList.GetSearchResultInfo(resultID)
+    local count = info and info.numMembers or 0
+    for index = 1, count do
+        local member = C_LFGList.GetSearchResultPlayerInfo and C_LFGList.GetSearchResultPlayerInfo(resultID, index)
+        if member and member.name then
+            members[#members + 1] = {
+                name = member.name,
+                classFilename = member.classFilename,
+                specName = member.specName,
+                assignedRole = member.assignedRole,
+            }
+        end
+    end
+    return members
+end
+
 function ns.RefreshBlizzard()
     Safe(function()
         if not LFGBrowseFrame or not LFGBrowseFrame.IsShown or not LFGBrowseFrame:IsShown() then
@@ -69,24 +151,7 @@ function ns.RefreshBlizzard()
                 local zoneID = ns.SearchResultZone(info)
                 local leader = info and info.leaderName
                 if leader then
-                    local names = { leader }
-                    local count = info.numMembers or 1
-                    for index = 1, count do
-                        local member = C_LFGList.GetSearchResultPlayerInfo(child.resultID, index)
-                        if member and member.name then
-                            names[#names + 1] = member.name
-                            if zoneID then
-                                ns.RememberPlayer(member.name, {
-                                    zoneID = zoneID,
-                                    classFilename = member.classFilename,
-                                    specName = member.specName,
-                                    role = member.assignedRole,
-                                })
-                            end
-                        end
-                    end
-                    Paint(child, leader, child.Name, zoneID)
-                    child.ForeverLFGMembers = names
+                    Paint(child, leader, child.Name, zoneID, SearchMembers(child.resultID, leader))
                 end
             end
         end)
@@ -109,10 +174,13 @@ function ns.RefreshHowItShouldBe()
                         entry.comment,
                         entry.title,
                     })
-                    Paint(child, raw, child.name, zoneID, {
-                        class = entry.class or (entry.leader and entry.leader.class),
-                        role = entry.role or (entry.leader and entry.leader.role),
-                    })
+                    local members = { raw }
+                    if type(entry.members) == "table" then
+                        for _, member in ipairs(entry.members) do
+                            members[#members + 1] = member
+                        end
+                    end
+                    Paint(child, raw, child.name, zoneID, members)
                 end
             end
         end)
@@ -138,7 +206,7 @@ function ns.RefreshBulletinBoard()
                     FontText(child.Dungeon),
                 }, request and request.dungeon)
                 Paint(child, raw, child.Time or child.Name, zoneID, {
-                    class = request and request.class,
+                    { name = raw, class = request and request.class },
                 })
             end
         end)
@@ -157,7 +225,7 @@ function ns.RefreshLFGForever()
                 if raw and raw ~= "" then
                     local info = child.resultID and C_LFGList and C_LFGList.GetSearchResultInfo and C_LFGList.GetSearchResultInfo(child.resultID)
                     local zoneID = ns.SearchResultZone(info) or ns.ZoneFromText(FontText(child.ActivityName))
-                    Paint(child, raw, child.Name, zoneID)
+                    Paint(child, raw, child.Name, zoneID, SearchMembers(child.resultID, raw))
                 end
             end
         end)
@@ -180,24 +248,43 @@ function ns.RefreshDicebound()
                     entry.d and entry.d[1],
                     FontText(child.name),
                 })
-                Paint(child, entry.name, child.meta or child.name, zoneID, {
-                    class = entry.class,
-                    role = entry.role,
-                })
-                if zoneID and entry.data and type(entry.data.members) == "table" then
-                    for _, member in ipairs(entry.data.members) do
-                        if member and member.name then
-                            ns.RememberPlayer(member.name, {
-                                zoneID = zoneID,
-                                class = member.class,
-                                role = member.role,
-                            })
-                        end
+                local members = { { name = entry.name, class = entry.class, role = entry.role } }
+                local extra = (entry.data and entry.data.members) or listing.members
+                if type(extra) == "table" then
+                    for _, member in ipairs(extra) do
+                        members[#members + 1] = member
                     end
                 end
+                Paint(child, entry.name, child.meta or child.name, zoneID, members)
             end
         end)
     end)
+end
+
+function ns.EnsureRefreshButton()
+    if ns.refreshButton then
+        return ns.refreshButton
+    end
+    local button = CreateFrame("Button", "ForeverLFGParsesRefreshButton", UIParent, "UIPanelButtonTemplate")
+    button:SetSize(72, 22)
+    button:SetPoint("TOP", UIParent, "TOP", 0, -40)
+    button:SetText("Refresh")
+    button:SetScript("OnClick", function()
+        ReloadUI()
+    end)
+    button:Hide()
+    ns.refreshButton = button
+    return button
+end
+
+local function AnyFinderShown()
+    local frames = { LFGBrowseFrame, GroupBulletinBoardFrame, LFGForeverFrame, DiceboundFinderFrame }
+    for _, frame in ipairs(frames) do
+        if frame and frame.IsShown and frame:IsShown() then
+            return true
+        end
+    end
+    return false
 end
 
 function ns.RefreshAdapters()
@@ -206,12 +293,19 @@ function ns.RefreshAdapters()
     ns.RefreshBulletinBoard()
     ns.RefreshLFGForever()
     ns.RefreshDicebound()
+    local button = ns.EnsureRefreshButton()
+    if AnyFinderShown() then
+        button:Show()
+    else
+        button:Hide()
+    end
 end
 
 function ns.StartAdapterTicker()
     if ns.adapterTicker then
         return
     end
+    ns.EnsureRefreshButton()
     ns.adapterTicker = C_Timer.NewTicker(1.0, function()
         ns.RefreshAdapters()
     end)

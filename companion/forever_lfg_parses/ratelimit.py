@@ -1,4 +1,4 @@
-"""Stay under a configurable hourly point cap, default half of the free key."""
+"""Stay under the hourly point cap and leave a small headroom below the live limit."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ import time
 from dataclasses import dataclass
 
 DEFAULT_LIMIT_PER_HOUR = 1000
-DEFAULT_CAP_PER_HOUR = 500
+DEFAULT_CAP_PER_HOUR = 1000
+HEADROOM_POINTS = 10
 
 
 @dataclass
@@ -21,11 +22,11 @@ class RateLimiter:
     def __init__(
         self,
         cap_per_hour: float = DEFAULT_CAP_PER_HOUR,
-        budget_fraction: float = 0.5,
+        headroom: float = HEADROOM_POINTS,
         min_spacing_s: float = 1.5,
     ):
         self.cap_per_hour = float(cap_per_hour)
-        self.budget_fraction = budget_fraction
+        self.headroom = float(headroom)
         self.min_spacing_s = min_spacing_s
         self.snapshot: RateLimitSnapshot | None = None
         self._last_request_at = 0.0
@@ -38,7 +39,7 @@ class RateLimiter:
             limit = self.snapshot.limit_per_hour
         if limit is None:
             limit = DEFAULT_LIMIT_PER_HOUR
-        return min(self.cap_per_hour, limit * self.budget_fraction)
+        return min(self.cap_per_hour, max(0.0, float(limit) - self.headroom))
 
     def update(self, data: dict, now: float | None = None) -> RateLimitSnapshot:
         now = time.time() if now is None else now

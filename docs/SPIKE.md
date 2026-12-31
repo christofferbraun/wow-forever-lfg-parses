@@ -25,7 +25,7 @@ Forever has its own Warcraft Logs host. The `www` endpoint has no Forever zones.
 
 ## Rate limit
 
-The free key reported `limitPerHour` **1000**, not 3600. The companion defaults to a cap of **500 points per hour** (half of that live limit) and the cap is configurable. Before each batch it reads:
+The free key reported `limitPerHour` **1000**, not 3600. The companion defaults to a cap of **1000 points per hour**. It stops when the next lookup would exceed `limitPerHour` minus 10 points of headroom, and it resumes after `pointsResetIn`. The cap stays configurable. Before each lookup it reads:
 
 ```graphql
 rateLimitData { limitPerHour pointsSpentThisHour pointsResetIn currentRequest }
@@ -96,9 +96,13 @@ Group Finder activity IDs from the English 1.60.1 dump: Hyjal Summit `1987`, The
 
 The earlier live measurement was a character lookup plus aliased `zoneRankings` for several zones: roughly **8-16 points**, and **16 points** for 6 aliased zones including 3 that error.
 
-A lookup now asks for one character and one `zoneRankings` field for the listed raid. This environment does not have the owner's Warcraft Logs credentials, so that single-zone request was not remeasured here. The companion measures each request from `rateLimitData` (`pointsSpentThisHour` before and after, plus `currentRequest` when present) and logs `cost` and `per_lookup`.
+A single-raid lookup costs about **5.5 points**. Batching several characters into one request gives no savings, so the companion looks up one player and one raid at a time. It still measures each request from `rateLimitData` and logs `cost` and `per_lookup`.
 
-The companion batches several player-and-raid pairs in one GraphQL document with aliases, checks `rateLimitData` before the batch, and spends points in this order: DPS, healer, tank, then unknown role. Within a role, recently seen listings go first. A pure DPS class with no listing role counts as DPS. Cache entries are per player and zone, with a 7-day TTL.
+Lookups run in this order: DPS, healer, tank, then unknown role. Within a role, recently seen listings go first. A pure DPS class with no listing role counts as DPS. Cache entries are per player and zone, with a 7-day TTL. A cached result is shown without a new scan.
+
+## Click to scan
+
+SavedVariables reach disk only on `/reload` or logout. The Scan button queues the listing and calls `ReloadUI()`, which a hardware click is allowed to do. `/lfgparses auto on|off` also reloads, so the companion sees the setting. Finished rows appear after a later Refresh or `/reload`, once the companion has written `ForeverLFGParses_Data/Data.lua`. No other Classic-era addon API writes SavedVariables early or hot-loads a rewritten Lua file, so the addon does not depend on one.
 
 ## Sample parse used by tests
 

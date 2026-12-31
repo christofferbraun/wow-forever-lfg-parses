@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 
 from PIL import Image, ImageDraw
 import pystray
@@ -43,9 +44,18 @@ class TrayApp:
         status = self.worker.status
         return (
             f"{status.get('state')}: queue {status.get('queue')} · "
+            f"done {status.get('done')} · "
             f"points {status.get('points_spent')}/{status.get('limit')} · "
             f"last cost {status.get('last_cost')}"
         )
+
+    def _refresh_tooltip(self) -> None:
+        while True:
+            status = self.worker.status
+            self.icon.title = (
+                f"Forever LFG Parses: queue {status.get('queue')} · done {status.get('done')}"
+            )
+            time.sleep(2)
 
     def _pause_text(self, _item=None) -> str:
         return "Resume" if self.worker.paused else "Pause"
@@ -75,4 +85,5 @@ class TrayApp:
 
     def run(self) -> None:
         self.worker.start()
+        threading.Thread(target=self._refresh_tooltip, name="forever-lfg-tooltip", daemon=True).start()
         self.icon.run()

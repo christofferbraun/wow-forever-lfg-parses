@@ -22,7 +22,7 @@ def prompt_config(force: bool = False) -> dict:
     client_secret = tk.StringVar(value=data.get("client_secret") or "")
     wow_path = tk.StringVar(value=data.get("wow_path") or "")
     autostart = tk.BooleanVar(value=bool(data.get("autostart")))
-    cap = tk.StringVar(value=str(data.get("points_cap_per_hour") or 500))
+    cap = tk.StringVar(value=str(data.get("points_cap_per_hour") or 1000))
 
     tk.Label(root, text="Warcraft Logs client ID").grid(row=0, column=0, sticky="w", padx=8, pady=4)
     tk.Entry(root, textvariable=client_id, width=48).grid(row=0, column=1, padx=8, pady=4)
@@ -59,7 +59,7 @@ def prompt_config(force: bool = False) -> dict:
         data["wow_path"] = wow_path.get().strip()
         data["autostart"] = bool(autostart.get())
         try:
-            data["points_cap_per_hour"] = max(1, int(cap.get().strip() or "500"))
+            data["points_cap_per_hour"] = max(1, int(cap.get().strip() or "1000"))
         except ValueError:
             messagebox.showerror("Forever LFG Parses", "Point cap must be a number.")
             return
