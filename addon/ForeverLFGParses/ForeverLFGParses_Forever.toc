@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: Forever LFG Parses
+## Notes: Shows Warcraft Logs parses for players in LFG listings. Needs the ForeverLFGParses companion app.
+## Author: Christoffer Braun
+## Version: 0.1.0
+## SavedVariables: ForeverLFGParsesDB
+## OptionalDeps: ForeverLFGParses_Data, LFGForever, Dicebound_Group, LFGBulletinBoard
+
+Names.lua
+Zones.lua
+Data.lua
+Capture.lua
+Display.lua
+Tooltip.lua
+Adapters.lua
+Core.lua
